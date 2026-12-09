@@ -83,10 +83,10 @@ Nothing is paid online in phase 1.
 
 | Channel | Value |
 |---|---|
-| Phones | 3425450336 · 3425465599 |
+| Phones | 3424079376 (contact, since 2026-12-09, `D-057`; replaces 3425450336) · 3425465599 |
 | Email | Araucaria3650@gmail.com |
 | Instagram | `@araucariamultiespacio` |
-| WhatsApp that receives inquiries | **3425450336, provisional** (`D-048`, 2026-09-26): Mateo's choice until the client confirms or changes it (`CI-01`). Before that, testing used Mateo's own number |
+| WhatsApp that receives inquiries | **3424079376** (`D-057`, 2026-12-09; replaces 3425450336 of `D-048`). History: **3425450336, provisional** (`D-048`, 2026-09-26): Mateo's choice until the client confirms or changes it (`CI-01`). Before that, testing used Mateo's own number |
 
 ## Assets on hand
 

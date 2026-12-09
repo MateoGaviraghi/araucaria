@@ -19,8 +19,9 @@ import "./cierre.css";
 // acá no se muestra.
 
 const COMO_LLEGAR = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("Güemes 3660, Santa Fe, Argentina")}`;
+// D-057: el número de contacto es 342 407 9376 (reemplaza a 342 545 0336).
 const TELEFONOS = [
-  { ver: "342 545 0336", tel: "+543425450336" },
+  { ver: "342 407 9376", tel: "+543424079376" },
   { ver: "342 546 5599", tel: "+543425465599" },
 ];
 const MAIL = "Araucaria3650@gmail.com";
@@ -195,7 +196,7 @@ const WHATSAPP = hayNumero ? enlace("Hola Araucaria, quería hacer una consulta 
 function Filas() {
   const items: { marca: Marca; nombre: string; href: string; externo?: boolean }[] = [
     ...(WHATSAPP ? [{ marca: "whatsapp" as const, nombre: "Escribinos por WhatsApp", href: WHATSAPP, externo: true }] : []),
-    // Un solo teléfono (Mateo: "dejá solo un teléfono"): el primero de 01-CONTEXT.md.
+    // Un solo teléfono (Mateo: "dejá solo un teléfono"): el de contacto de 01-CONTEXT.md (D-057).
     { marca: "telefono", nombre: `Llamar al ${TELEFONOS[0].ver}`, href: `tel:${TELEFONOS[0].tel}` },
     { marca: "gmail", nombre: `Escribir a ${MAIL}`, href: `mailto:${MAIL}` },
     { marca: "instagram", nombre: `Instagram ${INSTAGRAM.ver}`, href: INSTAGRAM.url, externo: true },

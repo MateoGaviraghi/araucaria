@@ -917,3 +917,14 @@ Mateo sent four screenshots, two of Araucaria's `D-041` header and two of Sanaly
 | `@types/node` 24.13.5 · `@types/react` · `@types/react-dom` 19.3.0 | Type definitions for Node 24 and React 19 | Approved by Mateo, 2026-09-16. Types only, no runtime code |
 | `server-only` 0.0.1 | Build fails if browser code imports `lib/dal.ts` (recommended by Next's auth guide) | Approved by Mateo, 2026-09-17. Official React package (maintainer sebmarkbage), no dependencies, no install script |
 | `@gsap/react` 2.1.2 | `useGSAP`: GSAP inside React with scoping and cleanup (`D-020`) | Approved by Mateo with the alert plan, 2026-09-17. Published by GreenSock, no dependencies, no install script; peers `gsap ^3.12.5`, `react >=17` |
+
+### D-057 · 2026-12-09 · Every contact uses 3424079376 (replaces 3425450336 of `D-048`)
+
+**What was asked, in their words:** *"saca el numero que esta y agregame este 3424 07-9376"*, after declining an admin screen to edit the number (*"no pongas eso en el admin"*). The number stays out of the panel: no new table, no new screen.
+
+**Decision:**
+- WhatsApp: `NEXT_PUBLIC_WHATSAPP_NUMBER` = `5493424079376` (`wa.me` format). The value lives only in Vercel and is changed there by Mateo (Production, then Redeploy: `NEXT_PUBLIC_*` is inlined at build). Until that is done, every WhatsApp link still goes to the old number.
+- "Llamar" in the footer: `components/cierre/cierre.tsx` now shows 342 407 9376 (`tel:+543424079376`).
+- `docs/01-CONTEXT.md` and `CI-01` updated. 3425465599 stays listed in `01-CONTEXT`; it was never shown on the site.
+
+**Reopen if:** the client names another number.
