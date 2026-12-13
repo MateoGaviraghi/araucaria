@@ -10,20 +10,20 @@ Versions were read from the npm registry on **2026-09-16**. WU-01 pins these exa
 
 | Layer | Choice | Version | Why | Inverts at |
 |---|---|---|---|---|
-| Runtime | Node.js LTS | 24.21.0 ("Krypton") locally (`.nvmrc`); `engines.node: "24.x"` on Vercel, which pins the major only and picks the patch | Current LTS | Vercel does not offer 24.x → previous LTS (22.x), recorded here |
-| Framework | Next.js App Router | `next` 16.3.5 | Server Actions for the panel, server rendering for the public page, one deployable | — |
-| UI | React | `react` / `react-dom` 19.3.0 | Required by Next 16 | — |
+| Runtime | Node.js LTS for the build; workerd (`nodejs_compat`) in production | 24.22.3 locally (`.nvmrc`); `engines.node: "24.x"`. Since `D-058` Node only builds: the Worker runs on Cloudflare's runtime | Current LTS | Vercel does not offer 24.x → previous LTS (22.x), recorded here |
+| Framework | Next.js App Router | `next` 16.4.6 (16.3.5 until 2026-12-11; security floor 16.4.5) | Server Actions for the panel, server rendering for the public page, one deployable | — |
+| UI | React | `react` / `react-dom` 19.3.1 | Required by Next 16 | — |
 | Language | TypeScript, `strict` | `typescript` **6.0.3** (7.0.2 was planned) | Types at boundaries | **Verified in WU-01 (`D-013`):** with 7.0.2, `next build` and `tsc` type-check correctly, but `typescript-eslint` 8.70.0 (pulled in by `eslint-config-next` 16.3.5) refuses to load ("typescript-eslint does not support TS 7.0"; peer `>=4.8.4 <6.1.0`), so `npm run lint` fails. 6.0.3 is the newest release inside that range. Move to 7.x when `typescript-eslint` supports it |
 | Lint | ESLint + Next's config | `eslint` 9.39.5 · `eslint-config-next` 16.3.5 | Next 16 has no `next lint`; lint is a blocking CI gate. Flat config in `eslint.config.mjs` | npm marks ESLint 9 as no longer supported, but 10.x is outside the peer range of `eslint-plugin-import` and `eslint-plugin-react` inside `eslint-config-next` → move to 10 when `eslint-config-next` supports it |
 | Types | Type definitions | `@types/node` 24.13.5 · `@types/react` / `@types/react-dom` 19.3.0 | Match Node 24 and React 19 | Runtime major changes |
 | Styling | Tailwind CSS v4 | `tailwindcss` / `@tailwindcss/postcss` 4.3.3 | Tokens via `@theme`; mobile-first | — |
 | Motion | GSAP (+ ScrollTrigger, DrawSVG) | `gsap` 3.15.0 · `@gsap/react` 2.1.2 | The motion library `seccion-premium` works with. `useGSAP` is the only way GSAP runs in React (scoped, cleaned up on unmount); plugins are registered once in `lib/gsap.ts` (`D-020`) | — |
 | Smooth scroll | Lenis | `lenis` 1.3.26 | Same method | Mateo rejects smooth scroll on this site |
-| Validation | zod | `zod` 4.6.5 | Schema at every Server Action and on the client form | — |
+| Validation | zod | `zod` 4.6.7 | Schema at every Server Action and on the client form | — |
 | Database | Neon Postgres (Free) | `@neondatabase/serverless` 1.1.0 | Real Postgres with constraints; does not pause like Supabase | Free-tier limits are hit, or the client needs PITR beyond the free window → Neon paid |
 | ORM / migrations | Drizzle | `drizzle-orm` 0.45.2 · `drizzle-kit` 0.31.10 | Typed SQL, reviewable migration files | — |
 | Password hashing | Node `crypto.scrypt` (built-in) | — | No native dependency; OWASP parameters in `08-SECURITY.md` | — |
-| Hosting | Vercel **Hobby** (free) | — | Zero-config Next.js; free `*.vercel.app` link for Instagram | Domain purchase in phase 2 → **Vercel Pro** (`D-005`) |
+| Hosting | Cloudflare Workers (since 2026-12-11, `D-058`; before: Vercel Hobby, `D-005`) | `@opennextjs/cloudflare` 1.20.20 · `wrangler` 4.170.0 | Vercel disabled the project on 2026-12-11; Mateo's other Next.js sites already run on this account with this adapter | `G-073` shows a visible failure → `cacheComponents` off, as a new `D-NNN` |
 | Package manager | npm | lockfile `package-lock.json` | CI installs with `npm ci` | — |
 
 ## Alternatives Considered

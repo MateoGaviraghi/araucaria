@@ -5,7 +5,7 @@
 ## 1. Tier and plan
 
 - **Tier:** `S1` baseline for the whole site + `S2` for the owner panel.
-- **Hosting plan:** Vercel / Hobby. Ceilings that affect controls: 3 custom WAF rules, 1 hour of runtime logs. Controls moved into the application because of that ceiling: login rate limiting and lockout (§5), and the audit trail (§4, `admin_audit`).
+- **Hosting plan (since 2026-12-11, `D-058`):** Cloudflare Workers; the limits below were written for Vercel Hobby and the controls they moved into the application stay there. Before: Vercel / Hobby. Ceilings that affect controls: 3 custom WAF rules, 1 hour of runtime logs. Controls moved into the application because of that ceiling: login rate limiting and lockout (§5), and the audit trail (§4, `admin_audit`).
 
 ## 2. Threat model
 
@@ -62,7 +62,7 @@ Out of scope: denial of service at network scale (Vercel's default mitigation), 
 
 Inside `login`, in this exact order:
 
-1. `ip = ` the client IP from Vercel's forwarding header (first address; verified in WU-03) → `ipHash = HMAC-SHA256(IP_HASH_SALT, ip)`.
+1. `ip = ` the `cf-connecting-ip` header, which Cloudflare sets itself (`D-058`; `x-forwarded-for` is not read, because on Cloudflare the visitor can add addresses to it. Until 2026-12-11: Vercel's forwarding header, verified in WU-03) → `ipHash = HMAC-SHA256(IP_HASH_SALT, ip)`.
 2. **Per-IP limit:** failed attempts from `ipHash` in the last **15 minutes ≥ 5** → audit `login_locked` → `RATE_LIMITED`.
 3. **Global limit:** failed attempts from anyone in the last **60 minutes ≥ 20** → audit `login_locked` → `RATE_LIMITED` for everyone until the window clears.
 4. zod + honeypot + time trap.
@@ -108,7 +108,7 @@ Inside `login`, in this exact order:
 - [ ] A POST to `createReservation` or `cancelReservation` without the cookie returns `UNAUTHORIZED`
 - [ ] Rotation tested on preview: a logged-in phone is logged out after rotation
 - [ ] Post-build secret grep: zero hits
-- [ ] 2FA enabled on Mateo's GitHub, Vercel and Neon accounts
+- [ ] 2FA enabled on Mateo's GitHub, Cloudflare and Neon accounts (and Vercel while the project exists there)
 - [ ] `npm audit` triaged; no reachable critical/high finding
 - [ ] Backup restored once into a scratch branch (`07-INFRASTRUCTURE.md`)
 

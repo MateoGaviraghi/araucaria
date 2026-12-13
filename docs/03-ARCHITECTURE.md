@@ -8,7 +8,7 @@
 flowchart LR
   V["Visitor (phone, from Instagram)"] -->|"GET /"| APP
   O["Owner (phone)"] -->|"/admin"| APP
-  subgraph APP["Next.js app — Vercel (one deployable)"]
+  subgraph APP["Next.js app — Cloudflare Worker (one deployable, D-058)"]
     PUB["Public page<br/>server-rendered · reads availability"]
     ADM["Owner panel<br/>Server Actions · requireAdmin()"]
     DAL["DAL<br/>requireAdmin() · db access"]

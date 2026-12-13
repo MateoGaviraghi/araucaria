@@ -2,11 +2,11 @@ import { createHmac } from "node:crypto";
 
 type HeaderReader = { get(name: string): string | null };
 
-// Vercel overwrites x-forwarded-for with the real client address, so it cannot be spoofed there.
-// Locally the header is usually absent and every request shares one bucket.
+// Cloudflare sets cf-connecting-ip itself and drops any value the visitor sends (D-058).
+// x-forwarded-for is NOT read: on Cloudflare the visitor can prepend addresses to it and
+// get a fresh rate-limit bucket per request. Locally the header is absent: one shared bucket.
 export function clientIp(headers: HeaderReader): string {
-  const first = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return first || "unknown";
+  return headers.get("cf-connecting-ip")?.trim() || "unknown";
 }
 
 // Raw IPs are never stored or logged (docs/08-SECURITY.md §5).

@@ -40,7 +40,7 @@ Phase 2 (online booking, Mercado Pago, automated WhatsApp, the other spaces, own
 2. **Every Server Action is a public endpoint.** It authenticates first (admin actions: `requireAdmin()` on the first line), validates its input with a zod schema, and returns a narrow result. Hiding UI is not security; `proxy.ts` only redirects.
 3. **Availability is `(date, module)`**, with module `mediodia` or `noche`. "Día completo" is never stored: it is both modules. The database unique constraint is the authority, not the app.
 4. **The WhatsApp number comes from `NEXT_PUBLIC_WHATSAPP_NUMBER`**, never hardcoded.
-5. **Never create a `.env.example`.** Env var names live in `docs/07-INFRASTRUCTURE.md`; values only in Vercel.
+5. **Never create a `.env.example`.** Env var names live in `docs/07-INFRASTRUCTURE.md`; values only as Cloudflare Worker secrets (`D-058`).
 6. **Never store the password, a session token or a raw IP.** Hashes only (`docs/08-SECURITY.md`).
 7. **No mockups, wireframes, Figma or standalone HTML.** Design happens on the running site through `seccion-premium`.
 
@@ -57,7 +57,13 @@ npm run db:generate  # drizzle-kit: generate a migration from the schema — rev
 npm run db:migrate   # apply migrations — never against production without review
 ```
 
-Deploy: Vercel, `main` → production (`*.vercel.app`), other branches → preview URL.
+```bash
+npm run cf:build     # next build + the Cloudflare Worker bundle in .open-next/
+npm run cf:preview   # the Worker running locally (wrangler)
+npm run cf:deploy    # build + publish to Cloudflare — only with Mateo's word
+```
+
+Deploy: Cloudflare Workers, by hand with `npm run cf:deploy` after typecheck, lint and build pass (`D-058`, `docs/07-INFRASTRUCTURE.md`). Vercel is no longer used.
 
 ## 5. Skills
 

@@ -4,38 +4,43 @@
 
 ## Environments
 
+Since 2026-12-11 the site runs on Cloudflare Workers (`D-058`). Until then it ran on Vercel Hobby (`D-005`); Vercel disabled the project that day.
+
 | Environment | Where | Database |
 |---|---|---|
-| Local | `npm run dev` | A Neon **branch** for development, never production |
-| Preview | Vercel preview URL per branch | Same development branch |
-| Production | Vercel `main` → `*.vercel.app` link used in the Instagram bio | Neon `production` branch (the project's default root branch, `D-016`) |
+| Local (Next) | `npm run dev` | The Neon `dev` branch, never production |
+| Local (Worker) | `npm run cf:preview` — the built Worker under wrangler, port 8787 by default (`araucaria-cf-local` in `.claude/launch.json` uses 8791) | Same `dev` branch (it reads `.env.local`) |
+| Production | Worker `araucaria-multiespacio` → `araucaria-multiespacio.nodotech-dev.workers.dev` and, once the DNS zone is in Cloudflare, `araucariamultiespacio.com.ar` | Neon `production` branch (`D-016`) |
+
+There is no preview environment per branch. A change is tried on the local Worker against `dev` before it is published.
 
 ## Hosting
 
-- **Vercel Hobby.** Its terms restrict use to non-commercial, personal projects. The risk is accepted consciously by Mateo for phase 1 (`D-005`). Move to **Pro** when the domain is bought.
-- Limits that shape this project: runtime logs kept **1 hour** (so the audit trail lives in the DB); 3 custom WAF rules (rate limiting is done in the app, `08-SECURITY.md` §5).
-- Single Vercel project, no custom `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` needed: the platform manages it for one project.
-- **Project name:** `araucaria-multiespacio` → `araucaria-multiespacio.vercel.app` (`D-015`).
-- **Node.js:** `engines.node: "24.x"` in `package.json`, which overrides the version chosen in the dashboard. Locally `.nvmrc` pins 24.21.0.
-- **Region:** Vercel functions in `gru1` (São Paulo); the Neon project in `aws-sa-east-1` (São Paulo), next to the functions (`D-014`). A Neon project's region cannot be changed after it is created.
+- **Cloudflare Workers**, account `nodotech.dev`, through `@opennextjs/cloudflare` (`wrangler.jsonc`, `open-next.config.ts`).
+- **Bindings:** `ASSETS` (everything under `public/` and `/_next/static`), R2 bucket `araucaria-cache` (`NEXT_INC_CACHE_R2_BUCKET`, the cached entries), D1 database `araucaria-tags` (`NEXT_TAG_CACHE_D1`, the tag revalidation times behind `updateTag`), and the Worker's reference to itself.
+- **Runtime:** workerd with `nodejs_compat`. Node only builds (`.nvmrc` 24.22.3).
+- **Known limits (`G-073`):** the adapter does not fully support Cache Components yet, and `proxy.ts` support is experimental. Both were tested on the local Worker on 2026-12-11.
+- **Region:** the Worker runs at the Cloudflare location nearest the visitor; Neon stays in `aws-sa-east-1` (São Paulo).
+- **Domain:** a Worker takes a custom domain only when the domain's DNS zone is in Cloudflare. The nameservers are changed at DonWeb by Mateo; the records that existed there are copied to the Cloudflare zone first.
 
 ## Environment variables
 
-**Names only. Values live in Vercel → Project → Environment Variables. No `.env.example`, ever.** Locally, values go in `.env.local`, which is git-ignored and is also read by `drizzle.config.ts`.
+**Names only. No `.env.example`, ever.**
 
-In Vercel each variable is set for **Production** (Neon `production`) and **Preview** (Neon `dev`); `DATABASE_URL` and `IP_HASH_SALT` are marked Sensitive, with a different `IP_HASH_SALT` per environment.
-
-| Name | Scope | What |
+| Name | Scope | Where the value lives |
 |---|---|---|
-| `DATABASE_URL` | Server | Neon connection string for the environment's branch |
-| `IP_HASH_SALT` | Server | Random 32-byte secret for `HMAC-SHA256` of client IPs. Rotating it only resets rate-limit history |
-| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Public | Digits only, e.g. `5493425162081`. Not a secret: it ends up in every `wa.me` link |
+| `DATABASE_URL` | Server | Worker secret (`npx wrangler secret put DATABASE_URL`), the Neon `production` connection string. Locally `.env.local` holds the `dev` one, also read by `drizzle.config.ts` |
+| `IP_HASH_SALT` | Server | Worker secret. Random 32 bytes for `HMAC-SHA256` of client IPs; a different value from local. Rotating it only resets rate-limit history |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Public | Digits only, e.g. `5493424079376`. Inlined at **build**: it is read from `.env.production.local` on the machine that runs `cf:deploy` (git-ignored). That file also holds the production `DATABASE_URL`, because the build prerenders the cached reads and they must come from production, not from `dev`. Changing the number means editing that file and deploying again. Not a secret |
+
+**As deployed on 2026-12-11 (`G-075`, `TD-011`):** no Worker secret is set. The adapter copies the `.env*` values into the Worker bundle, so production reads `DATABASE_URL` from `.env.production.local` and `IP_HASH_SALT` from `.env.local` of the deploying machine. Moving both to `wrangler secret put` is `TD-011`. Values never go through a chat, `wrangler.jsonc` or `vars`.
 
 ## Deploy
 
-- Push to a branch → preview URL. Merge to `main` → production.
-- `R0`/`R1` changes may go direct to `main`. `R2` (auth, actions, headers, rate limits, env) goes through a branch and a preview check (`09-RULES.md` §6).
-- CI gates that **block**: `npm ci`, `build`, `typecheck`, `lint`.
+- By hand, from `main`, on Mateo's word: `npm run typecheck`, `npm run lint`, then `npm run cf:deploy` (it runs `next build`, bundles the Worker, fills the R2 cache and publishes).
+- No GitHub Action and no deploy on push.
+- **Going back:** `npx wrangler rollback` returns to the previous Worker version (code only; secrets and the database do not go back).
+- `R2` changes (auth, actions, headers, rate limits, env) are tried on the local Worker (`npm run cf:preview`) against `dev` before publishing (`09-RULES.md` §6).
 - After any deploy that changes Server Actions, open the panel once and cross out / restore a test module on a date far in the future.
 
 ## Security headers
@@ -84,7 +89,8 @@ Rules that hold whatever the source is: every published video is H.264 / `yuv420
 | Account | Owner in phase 1 | Holds |
 |---|---|---|
 | GitHub `MateoGaviraghi/araucaria` | Nodo (Mateo) | Code, docs |
-| Vercel (Hobby) | Nodo (Mateo) | Hosting, env vars |
+| Cloudflare (`nodotech.dev`) | Nodo (Mateo) | Hosting, secrets, DNS zone once moved (`D-058`) |
+| DonWeb | Nodo (Mateo) | Domain registration (and DNS until the zone moves) |
 | Neon | Nodo (Mateo) | Database |
 | Instagram, WhatsApp numbers, email | Client | Content and contact |
 
@@ -92,7 +98,7 @@ Phase 1 runs on Nodo's accounts. Moving hosting and database to client-owned acc
 
 ## Observability
 
-- Vercel runtime logs (1 hour) for debugging.
+- Worker logs (`observability` on in `wrangler.jsonc`; `npx wrangler tail` live) for debugging.
 - `admin_audit` in Neon for every privileged action (12 months).
 - No error tracker in phase 1 (`OQ-04`).
 
@@ -100,7 +106,7 @@ Phase 1 runs on Nodo's accounts. Moving hosting and database to client-owned acc
 
 | Item | Monthly |
 |---|---|
-| Vercel Hobby | $0 |
+| Cloudflare Workers, R2, D1 | $0 on the free plan; the account's plan was not confirmed (2026-12-11) |
 | Neon Free | $0 |
 | WhatsApp (`wa.me` links) | $0 |
 | **Total** | **$0** |

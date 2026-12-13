@@ -1,0 +1,31 @@
+{
+  // D-058: the app runs on Cloudflare Workers through @opennextjs/cloudflare.
+  // Secrets never go here: `npx wrangler secret put NAME` (DATABASE_URL, IP_HASH_SALT).
+  // NEXT_PUBLIC_WHATSAPP_NUMBER is inlined at build time from .env.production.local (docs/07-INFRASTRUCTURE.md).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "araucaria-multiespacio",
+  "main": "worker-entry.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Videos go through worker-entry.js so Safari gets 206 for Range requests (G-074).
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "run_worker_first": ["/media/*.mp4"] },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "araucaria-multiespacio" }],
+  // Incremental cache: the prerendered shell and the "use cache" entries (D-021, D-053).
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "araucaria-cache" }],
+  // Tag cache: updateTag("availability" | "modulos") must be seen by every isolate at once.
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "araucaria-tags",
+      "database_id": "6c805c95-df63-479b-8e09-bd64f19d19e6"
+    }
+  ],
+  // The domain's DNS zone lives in this Cloudflare account (nameservers changed at DonWeb).
+  // workers.dev stays on: it is the link that works while the nameservers propagate.
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "araucariamultiespacio.com.ar", "custom_domain": true },
+    { "pattern": "www.araucariamultiespacio.com.ar", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

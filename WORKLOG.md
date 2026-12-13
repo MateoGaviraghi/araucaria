@@ -4,7 +4,9 @@
 
 ## 1. STATE
 
-**Updated:** 2026-10-14. **The public page and the owner panel are complete and in production at `https://araucariamultiespacio.com.ar`** (own domain since 2026-10-09; `araucaria-multiespacio.vercel.app` still works). Since 2026-10-13 the site is **"Araucaria SUM"** with the SUM's own logo, the owner edits the modules' hours and prices herself, and the gallery uses the client's new photos and videos.
+**Updated:** 2026-12-12 (the table below is still the 2026-10-14 state except where this paragraph says otherwise). **The site runs on Cloudflare Workers (`D-058`) and the domain `https://araucariamultiespacio.com.ar` is back** (checked 2026-12-12: home 200, `/admin` → login, `www` → apex 308, video `Range` 206, WhatsApp `5493424079376`). `workers.dev` stays on as a second address. Vercel disabled its project on 2026-12-11 and is no longer used. **Still to do:** Mateo logs in on the real panel and saves or edits something (not tested: scrypt against the Workers CPU limit); `TD-011` (production variables travel inside the Worker bundle); the verification skill and the code audit (he said after). Deploy: `npm run cf:deploy` from the machine holding `.env.production.local` (`G-075`); **check which database `npm run cf:preview` reads before running it.** Rollback: `npx wrangler rollback`. Everything below that says "Vercel" is the old hosting. `Radar de seguridad: 2026-12-11`. `Auditoría de código:` never run. `Publicación: 2026-12-11 · Worker version 02064dbe`.
+
+**Before 2026-12-11:** **The public page and the owner panel are complete and in production at `https://araucariamultiespacio.com.ar`** (own domain since 2026-10-09; `araucaria-multiespacio.vercel.app` still works). Since 2026-10-13 the site is **"Araucaria SUM"** with the SUM's own logo, the owner edits the modules' hours and prices herself, and the gallery uses the client's new photos and videos.
 
 | | |
 |---|---|
@@ -1068,3 +1070,49 @@ Then Mateo: **"commitea eso primero y deja anotado para cuando yo te pida el com
 **Gates:** `npm run typecheck` ✓ · `npm run lint` ✓ (0 warnings) · `npm run build` ✓, before each of the five commits.
 
 **Sigue:** Mateo checks the production panel and names the next piece of work. Open: `OQ-10`, `OQ-11`.
+
+### 2026-12-11 · Vercel disabled the project; migration to Cloudflare Workers built and tested locally (D-058, G-073)
+
+**Asked (Mateo's words):** `/retomar` *"debemos migrar urgente el sistema a cloudflare"* → plan → **"GO-AHEAD"** (the two questions of the plan were not answered; I took my own recommendations: upgrade Next in the same change, verification skill and code audit later).
+
+**Found on `/retomar`:** the domain and `araucaria-multiespacio.vercel.app` answer `402`, `X-Vercel-Error: DEPLOYMENT_DISABLED`; the Vercel project reports `live: false`, last production deployment 2026-12-09. Local `main` was one commit behind (`eb2a18e`, `D-057`, made in another chat); pulled. `next` 16.3.5 had 10 advisories (1 critical).
+
+**Done (nothing committed, nothing deployed):**
+- `package.json` / lockfile: `next` and `eslint-config-next` 16.4.6, `react`/`react-dom` 19.3.1, `zod` 4.6.7, `npm audit fix`; dev `@opennextjs/cloudflare` 1.20.20, `wrangler` 4.170.0; scripts `cf:build`, `cf:preview`, `cf:deploy`.
+- New: `wrangler.jsonc` (D1 id is `{{CONFIRMAR}}` until the database exists), `open-next.config.ts` (R2 incremental cache + D1 tag cache), `public/_headers`.
+- `lib/auth/ip.ts`: `cf-connecting-ip` instead of `x-forwarded-for`.
+- `.gitignore` (`.open-next`, `.wrangler`, `.dev.vars*`), `.nvmrc` 24.22.3, `.claude/launch.json` (`araucaria-cf-local`, port 8791).
+- Docs: `CLAUDE.md`, `02`, `03`, `07`, `08`, `10` (`D-058`, `G-073`, two dependency rows).
+
+**Verified (local Worker, `opennextjs-cloudflare preview` on port 8791, dev branch):**
+- `/` 200 with the prices and hours from the database; `/admin` and `/admin/precios` without a cookie → 307 to `/admin/login`; `/admin/login` 200 with `Cache-Control: no-store` and `x-robots-tag`; icons, Open Graph image and gallery videos 200.
+- With a test session inserted in `dev` (revoked at the end): the four panel pages 200; "Nueva reserva" for 2026-12-30 Noche saved; the public HTML showed `2026-12-30 … noche` on the next request and the calendar button read "noche reservada, mediodía libre"; cancelled from the panel, the public page stopped showing it. Dev left with 0 test rows.
+- Same build under `next start` (port 3100): no console errors. Under the Worker: `React error #419` on every page (`G-073`), pages render complete.
+
+**Not verified:** anything on Cloudflare itself (no deploy yet); the real login (scrypt may exceed the CPU limit of a free Workers plan — the account's plan could not be read, the API answered 403); `Range` requests for video (the local Worker answered 200 to a `Range` request, not 206; iPhone needs 206); 375/1440/1920 screenshots; the line-break check.
+
+**Gates:** `npm run typecheck` ✓ · `npm run lint` ✓ · `npm run cf:build` ✓ (warnings: Node.js middleware experimental on Cloudflare; Cache Components not fully supported; `partialPrefetching` not set).
+
+**Open risk found at the end, not solved:** `next build` prerenders the `"use cache"` reads (availability, module settings) and `cf:deploy` uploads those entries to R2. Built with `.env.local` they would carry the **dev** branch's data into production (an empty calendar) until the cache expires or a tag is updated. So the deploy build needs the production `DATABASE_URL` in `.env.production.local` (Mateo writes it; read-only use), next to `NEXT_PUBLIC_WHATSAPP_NUMBER`. Once that file exists, check which database `cf:preview` reads before running it again: it must never be production. Also: `eslint.config.mjs` now ignores `.open-next/**` and `.wrangler/**` (lint was reading the generated bundle).
+
+**Sigue:** the list in §1.
+
+### 2026-12-11 (cont.) · Published on Cloudflare; videos fixed for Safari (G-074); the domain attached, waiting for nameservers
+
+**Asked:** *"crea y luego decime explicame mejor que tengo que hacer yo, donde tengo que ir"* → **"Listo, publicá"** (after he wrote `.env.production.local`).
+
+**Done:** R2 bucket `araucaria-cache` and D1 `araucaria-tags` (id in `wrangler.jsonc`) created with wrangler. Four deploys with `opennextjs-cloudflare deploy`: the first plain; the second with `worker-entry.js` and `run_worker_first` for `/media/*.mp4` (`G-074`); the third added the two custom domains and the `www` → apex 308, which switched `workers.dev` off (404); the fourth set `workers_dev: true`. Cloudflare zone for the domain created (free plan, `pending`). `eslint.config.mjs` ignores `.open-next/**` and `.wrangler/**`. Docs: `G-074`, `G-075`, `TD-011`.
+
+**Verified on `workers.dev` (version `02064dbe`):** `/` 200 with 46 module rows of real reservations in the HTML, `$260.000`/`$500.000`, every WhatsApp link `wa.me/5493424079376`; `/admin` → 307 `/admin/login`; `Range` on the hero video → 206; in Chrome at 1920: the 7 videos `readyState` 4 with no error, 20 calendar days marked as reserved, no horizontal overflow, one console error (`G-073`).
+
+**Not verified:** the real login and any panel action in production (I do not log in there); an actual iPhone; 375/1440 screenshots and the line-break check (no design change in this work); the domain itself and the `www` redirect (zone pending); what the `partialPrefetching` build warning implies.
+
+**Gates:** `typecheck` ✓ · `lint` ✓ · `cf:build` ✓ before the first deploy; the later deploys reused that build and changed only `worker-entry.js` / `wrangler.jsonc` (`eslint worker-entry.js` ✓).
+
+### 2026-12-12 · Domain live on Cloudflare; migration committed
+
+**Asked:** *"no falta nada esta todo cerrado ??"* → **"Commit y push"**.
+
+**Verified:** nameservers moved (zone active 2026-12-11 14:14 UTC), certificates issued; `araucariamultiespacio.com.ar` 200, `/admin` 307 to login, `www` 308 to apex, `Range` 206, home links to `wa.me/5493424079376`. **Not verified:** the panel login in production, a real iPhone.
+
+**Sigue:** the list in §1.

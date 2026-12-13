@@ -20,6 +20,17 @@
         "3100"
       ],
       "port": 3100
+    },
+    {
+      "name": "araucaria-cf-local",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "opennextjs-cloudflare",
+        "preview",
+        "--port",
+        "8791"
+      ],
+      "port": 8791
     }
   ]
 }
