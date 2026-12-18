@@ -58,8 +58,8 @@ flowchart LR
 
 | Surface | Rendering | Cache |
 |---|---|---|
-| `/` | Static shell + streamed dynamic part (Cache Components, `D-021`) | `getAvailability(today)` is cached under the tag `availability` with the `hours` profile; every `blockModules` / `unblockModule` calls `updateTag("availability")`, so the change shows on the next request (verified in WU-05). Content constants are static |
-| `/admin/*` | Dynamic, per request | **No cache**. Responses carry `Cache-Control: no-store` |
+| `/` | Rendered on every request, streamed (`force-dynamic`, `D-059`) | The reads are cached with `unstable_cache`: availability under the tag `availability` (1 h), hours and prices under `modulos` (1 day); every save in the panel calls `updateTag`, so the change shows on the next request. Content constants are static |
+| `/admin/*` | Dynamic, per request | **No page cache**. Responses carry `Cache-Control: no-store` |
 
 ## State placement
 

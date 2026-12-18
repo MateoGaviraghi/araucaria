@@ -62,8 +62,10 @@ document.head.appendChild(s);
 setTimeout(function(){s.remove();},3000);
 }catch(e){}})();`;
 
-// Los horarios del pie (D-053) salen de una lectura en caché: siguen en el armado estático y el panel
-// los renueva al guardar.
+// Se arma en cada visita (D-059): no hay página pregenerada que venza. Las lecturas de la base
+// siguen en caché y el panel las renueva al guardar.
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const horarios = modulosDe(await getModuleSettings()).filter((m) => m.codigo === "mediodia" || m.codigo === "noche");
   return (

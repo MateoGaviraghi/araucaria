@@ -4,7 +4,7 @@
 
 ## 1. STATE
 
-**Updated:** 2026-12-12. **The site runs on Cloudflare Workers (`D-058`) and is in production at `https://araucariamultiespacio.com.ar`** (`www` redirects to it; `araucaria-multiespacio.nodotech-dev.workers.dev` also answers). Vercel disabled its project on 2026-12-11 and is no longer used. Public page and owner panel are complete; the site is "Araucaria SUM". `Radar de seguridad: 2026-12-11`. `Auditoría de código:` never run. `Publicación: 2026-12-11 · Worker version 02064dbe (code committed as d191da6) · vuelve con npx wrangler rollback`.
+**Updated:** 2026-12-18. **The site runs on Cloudflare Workers (`D-058`) at `https://araucariamultiespacio.com.ar`.** It was down on 2026-12-18 from about 11:06 (Argentina) until the redeploy of the same day (`G-077`); fixed for good with `D-059` (`cacheComponents` off). Worker version `3c89d74d`, deployed from the working tree. Committed and pushed on 2026-12-18. `Radar de seguridad: 2026-12-11`. `Auditoría de código:` never run. `Publicación: 2026-12-18 · 3c89d74d · rollback would bring back the fault: fix forward`. There is no uptime monitor.
 
 | | |
 |---|---|
@@ -1130,3 +1130,18 @@ Then Mateo: **"commitea eso primero y deja anotado para cuando yo te pida el com
 **Gates:** `typecheck` ✓ · `lint` ✓ · `cf:build` ✓ (2026-12-11, before the first deploy; record-only changes since).
 
 **Sigue:** Mateo names the next piece of work.
+
+### 2026-12-18 · The site went down a week after the deploy; `cacheComponents` off (D-059, G-077)
+
+**Asked:** screenshot of `Error 1101` *"porque se cayo ?"* → **"Publicá y arreglá"**.
+
+**Found:** Worker logs: "code had hung" on `/` and `/admin`, first at 14:06 UTC, a week after the 13:55 UTC deploy of 2026-12-11.
+
+**Done:** redeploy first (needed `"html_handling": "none"` in `wrangler.jsonc`; version `12a8c727`), then `next.config.ts`, `lib/dal.ts`, `app/page.tsx` (`D-059`; version `3c89d74d`); docs `03`, `10`. For the local test `.env.production.local` was renamed aside so the build used `dev`, and renamed back before deploying (never opened). Test session revoked, test reservation cancelled.
+
+**Verified:** see `D-059`. **Not verified:** the production panel after this change, a real iPhone.
+
+**Gates:** `typecheck` ✓ · `lint` ✓ · `cf:deploy` ✓.
+
+**Sigue:** Mateo tries the panel; commit and push on his word; a free uptime monitor.
+

@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { cacheLife, cacheTag } from "next/cache";
+import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import {
@@ -129,18 +129,18 @@ export async function purgeAfterLogin(): Promise<void> {
 // ---- Availability (public read). No session: it returns only date and module (C-15).
 
 // Cached under the `availability` tag; every block/unblock calls updateTag, so a change is visible on
-// the next request (G-003). The `hours` profile is the ceiling if a row is ever edited outside the app.
-async function readAvailability(today: IsoDate): Promise<AvailabilityEntry[]> {
-  "use cache";
-  cacheTag(AVAILABILITY_TAG);
-  cacheLife("hours");
-
-  return db
-    .select({ date: moduleBlocks.date, module: moduleBlocks.module })
-    .from(moduleBlocks)
-    .where(and(gte(moduleBlocks.date, today), lte(moduleBlocks.date, lastBookableDate(today))))
-    .orderBy(asc(moduleBlocks.date), asc(moduleBlocks.module));
-}
+// the next request (G-003). The hour is the ceiling if a row is ever edited outside the app.
+// `unstable_cache`, not `use cache`: Cache Components hangs on Cloudflare (D-059, G-077).
+const readAvailability = unstable_cache(
+  async (today: IsoDate): Promise<AvailabilityEntry[]> =>
+    db
+      .select({ date: moduleBlocks.date, module: moduleBlocks.module })
+      .from(moduleBlocks)
+      .where(and(gte(moduleBlocks.date, today), lte(moduleBlocks.date, lastBookableDate(today))))
+      .orderBy(asc(moduleBlocks.date), asc(moduleBlocks.module)),
+  ["availability"],
+  { tags: [AVAILABILITY_TAG], revalidate: 3600 },
+);
 
 /** null when the database could not be read: the page still renders and says so (03-ARCHITECTURE.md). */
 export async function getAvailability(today: IsoDate): Promise<AvailabilityEntry[] | null> {
@@ -154,23 +154,26 @@ export async function getAvailability(today: IsoDate): Promise<AvailabilityEntry
 
 // ---- Hours and prices of the modules (D-053). Public, no session: the site and the panel read them.
 
-// Cached under the `modulos` tag, so the static shell carries them and "Guardar" in the panel
-// (updateTag) shows the new values on the next request. If the table cannot be read, the values of
-// docs/01-CONTEXT.md, and only for an hour.
+// Cached under the `modulos` tag, so "Guardar" in the panel (updateTag) shows the new values on the
+// next request. If the table cannot be read, the values of docs/01-CONTEXT.md, and they are not cached.
 export const MODULOS_TAG = "modulos";
 
-export async function getModuleSettings(): Promise<Ajustes> {
-  "use cache";
-  cacheTag(MODULOS_TAG);
-  try {
+const readModuleSettings = unstable_cache(
+  async (): Promise<Ajustes> => {
     const filas = await db.select().from(moduleSettings);
-    cacheLife("days");
     const ajustes: Ajustes = { ...AJUSTES_INICIALES };
     for (const f of filas) ajustes[f.code] = { desde: f.startMin, hasta: f.endMin, precio: f.price };
     return ajustes;
+  },
+  ["modulos"],
+  { tags: [MODULOS_TAG], revalidate: 86400 },
+);
+
+export async function getModuleSettings(): Promise<Ajustes> {
+  try {
+    return await readModuleSettings();
   } catch (error) {
     console.error("getModuleSettings: settings unavailable, using the defaults", error);
-    cacheLife("hours");
     return AJUSTES_INICIALES;
   }
 }

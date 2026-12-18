@@ -887,6 +887,7 @@ Mateo sent four screenshots, two of Araucaria's `D-041` header and two of Sanaly
 | G-074 | On Cloudflare the videos would not play on an iPhone | Workers static assets answer a `Range` request with 200 and the whole file, with no `Accept-Ranges` (Cloudflare's own "Billing and Limitations → Range requests" page says so and names Safari video). `worker-entry.js` is now the Worker's entry: `/media/*.mp4` reaches it first (`run_worker_first` in `wrangler.jsonc`) and it answers 206 with the bytes asked for; everything else goes to OpenNext. Checked on the deployed Worker: `bytes=0-1`, `0-`, `800000-`, `-500` → 206 with the right `Content-Range`, out of range → 416, bytes equal to the file. A new video format or folder needs the pattern widened |
 | G-075 | `@opennextjs/cloudflare` copies the values of the `.env*` files into the Worker bundle (`.open-next/cloudflare/next-env.mjs`): the deployed Worker read the database with **no** Worker secret set | The bundle is not public (0 hits for the connection string under `.open-next/assets`), but the production and the dev connection strings and `IP_HASH_SALT` (the local value) travel inside the Worker's code, readable by anyone with access to the Cloudflare account. So `.env.production.local` on the deploying machine is the source of truth, not `wrangler secret`. Never commit `.open-next/`. See `TD-011` |
 | G-076 | Moving the domain to Cloudflare has two traps: adding `routes` to `wrangler.jsonc` switches `workers.dev` off (the address answered 404), and right after the zone turns active the domain fails the TLS handshake | Wrangler disables `workers_dev` by default once there are routes: set `"workers_dev": true`. The certificates stay `pending_validation` for a while after activation; they were issued on their own, nothing to do |
+| G-077 | On 2026-12-18 the public page answered `1101` / 500 ("the Workers runtime canceled this request because ... code had hung"), seven days after the deploy | `next build` prerendered `/` and the panel with `revalidate 1d, expire 1w`. Once expired, the Worker had to regenerate them and Cache Components hangs on workerd (`G-073`, which was wrongly judged harmless: expiry was never tested). No revalidation queue had been configured either. Fixed by `D-059`. **A cache change is not verified until an expiry has been forced and the page still answers.** `run_worker_first` also makes the adapter's build require `"html_handling": "none"` in `assets`: the deploys of 2026-12-11 skipped the build, so it only showed on 2026-12-18 |
 
 ## Technical debt taken on purpose
 
@@ -953,3 +954,16 @@ Mateo sent four screenshots, two of Araucaria's `D-041` header and two of Sanaly
 **Alternatives rejected:** vinext, which Cloudflare's guide recommends today (its README says full `cacheComponents` behaviour is incomplete, and the public calendar depends on it); paying Vercel Pro (Mateo chose to leave); turning `cacheComponents` off (would reopen `D-021`; kept as the fallback, see `G-073`).
 
 **Reopen if:** `G-073` shows a visible failure in production → turn `cacheComponents` off and read availability per request or through `unstable_cache`, as a new `D-NNN`.
+
+### D-059 · 2026-12-18 · `cacheComponents` off; public reads through `unstable_cache` (replaces the caching of `D-021` and `D-044`'s static shell)
+
+**What was asked, in their words:** *"porque se cayo ?"*, then **"Publicá y arreglá"**.
+
+**Decision:** `cacheComponents` removed from `next.config.ts`. `/` is `force-dynamic` and the panel is dynamic (cookies), so no page is prerendered that could expire. `readAvailability` and `readModuleSettings` in `lib/dal.ts` use `unstable_cache` with the same tags (`availability` 1 h, `modulos` 1 day); `updateTag` still refreshes them. A failed settings read returns the defaults and is not cached.
+
+**Alternatives rejected:** redeploying every week (the fault returns); a newer adapter (1.21.2: the Cache Components fix, opennextjs-cloudflare#1318, was still open); no data cache at all (Neon wakes slowly).
+
+**Verified:** local Worker on the `dev` branch with `revalidate: 20`: a reservation showed on `/` at once, `/` kept answering 200 after 25, 50 and 75 s, cancelling removed it, no console errors (the `#419` of `G-073` is gone). Production: `/` 200, `/admin` 307, video 206.
+
+**Reopen if:** the adapter supports Cache Components.
+
